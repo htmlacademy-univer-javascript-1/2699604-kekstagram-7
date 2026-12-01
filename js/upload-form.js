@@ -1,3 +1,5 @@
+import { resetUploadEditor } from './upload-editor.js';
+
 const MAX_HASHTAGS = 5;
 const MAX_COMMENT_LENGTH = 140;
 
@@ -56,6 +58,7 @@ function closeUploadForm() {
   document.removeEventListener('keydown', onUploadEscKeydown);
   form.reset();
   pristine.reset();
+  resetUploadEditor();
 }
 
 function onUploadEscKeydown(evt) {
