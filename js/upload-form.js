@@ -1,3 +1,6 @@
+const MAX_HASHTAGS = 5;
+const MAX_COMMENT_LENGTH = 140;
+
 const form = document.querySelector('.img-upload__form');
 const fileInput = form.querySelector('.img-upload__input');
 const overlay = form.querySelector('.img-upload__overlay');
@@ -24,7 +27,7 @@ pristine.addValidator(
 
 pristine.addValidator(
   hashtags,
-  (value) => getHashtags(value).length <= 5,
+  (value) => getHashtags(value).length <= MAX_HASHTAGS,
   'Можно указать не больше 5 хэш-тегов',
   2,
   true
@@ -43,7 +46,7 @@ pristine.addValidator(
 
 pristine.addValidator(
   comment,
-  (value) => value.length <= 140,
+  (value) => value.length <= MAX_COMMENT_LENGTH,
   'Комментарий не должен быть длиннее 140 символов'
 );
 
@@ -57,6 +60,7 @@ function closeUploadForm() {
 
 function onUploadEscKeydown(evt) {
   if (evt.key === 'Escape' && evt.target !== hashtags && evt.target !== comment) {
+    evt.preventDefault();
     closeUploadForm();
   }
 }
