@@ -1,4 +1,6 @@
 import { resetUploadEditor } from './upload-editor.js';
+import { sendPhoto } from './api.js';
+import { showUploadMessage } from './messages.js';
 
 const MAX_HASHTAGS = 5;
 const MAX_COMMENT_LENGTH = 140;
@@ -6,7 +8,7 @@ const MAX_COMMENT_LENGTH = 140;
 const form = document.querySelector('.img-upload__form');
 const fileInput = form.querySelector('.img-upload__input');
 const overlay = form.querySelector('.img-upload__overlay');
-const cancelButton = form.querySelector('.img-upload__cancel');
+const submitButton = form.querySelector('.img-upload__submit');
 const hashtags = form.querySelector('.text__hashtags');
 const comment = form.querySelector('.text__description');
 
@@ -62,7 +64,7 @@ function closeUploadForm() {
 }
 
 function onUploadEscKeydown(evt) {
-  if (evt.key === 'Escape' && evt.target !== hashtags && evt.target !== comment) {
+  if (evt.key === 'Escape' && !submitButton.disabled && evt.target !== hashtags && evt.target !== comment) {
     evt.preventDefault();
     closeUploadForm();
   }
@@ -76,13 +78,31 @@ fileInput.addEventListener('change', () => {
   }
 });
 
-cancelButton.addEventListener('click', (evt) => {
-  evt.preventDefault();
-  closeUploadForm();
+form.addEventListener('click', (evt) => {
+  if (evt.target.closest('button[type="reset"]')) {
+    evt.preventDefault();
+    if (!submitButton.disabled) {
+      closeUploadForm();
+    }
+  }
 });
 
 form.addEventListener('submit', (evt) => {
-  if (!pristine.validate()) {
-    evt.preventDefault();
+  evt.preventDefault();
+  if (submitButton.disabled || !pristine.validate()) {
+    return;
   }
+
+  submitButton.disabled = true;
+  sendPhoto(new FormData(form)).then(
+    () => {
+      submitButton.disabled = false;
+      closeUploadForm();
+      showUploadMessage('success');
+    },
+    () => {
+      submitButton.disabled = false;
+      showUploadMessage('error');
+    }
+  );
 });

@@ -1,7 +1,6 @@
 import './upload-form.js';
-import { createPhotos } from './data.js';
+import { getPhotos } from './api.js';
+import { showLoadError } from './messages.js';
 import { renderThumbnails } from './thumbnails.js';
 
-const photos = createPhotos();
-
-renderThumbnails(photos);
+getPhotos().then(renderThumbnails).catch(showLoadError);
