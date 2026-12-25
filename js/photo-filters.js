@@ -4,7 +4,12 @@ const RANDOM_PHOTO_COUNT = 10;
 const RENDER_DELAY = 500;
 const ACTIVE_BUTTON_CLASS = 'img-filters__button--active';
 
-const filters = document.querySelector('.img-filters');
+const filtersElement = document.querySelector('.img-filters');
+const filterButtonElements = filtersElement.querySelectorAll('.img-filters__button');
+let activeButtonElement = filtersElement.querySelector(`.${ACTIVE_BUTTON_CLASS}`);
+let applyFilter;
+let timerId;
+let pendingRender = false;
 
 const selectRandomPhotos = (photos) => {
   const shuffledPhotos = photos.slice();
@@ -18,33 +23,45 @@ const selectRandomPhotos = (photos) => {
   return shuffledPhotos.slice(0, count);
 };
 
-const photoSelectors = new Map([
-  ['filter-default', (photos) => photos],
-  ['filter-random', selectRandomPhotos],
-  ['filter-discussed', (photos) => photos.slice().sort((first, second) => second.comments.length - first.comments.length)],
-]);
+const renderActiveFilter = () => {
+  pendingRender = !applyFilter;
+  if (applyFilter) {
+    applyFilter(activeButtonElement.id);
+  }
+};
+
+const onFiltersClick = (evt) => {
+  const buttonElement = evt.target.closest('.img-filters__button');
+  if (!buttonElement || buttonElement === activeButtonElement) {
+    return;
+  }
+
+  activeButtonElement.classList.remove(ACTIVE_BUTTON_CLASS);
+  activeButtonElement = buttonElement;
+  activeButtonElement.classList.add(ACTIVE_BUTTON_CLASS);
+
+  pendingRender = false;
+  window.clearTimeout(timerId);
+  timerId = window.setTimeout(renderActiveFilter, RENDER_DELAY);
+};
 
 const initPhotoFilters = (photos, renderPhotos) => {
-  let activeButton = filters.querySelector(`.${ACTIVE_BUTTON_CLASS}`);
-  let timerId;
+  const discussedPhotos = photos.slice().sort((first, second) => second.comments.length - first.comments.length);
+  const photoSelectors = new Map([
+    ['filter-default', () => photos],
+    ['filter-random', () => selectRandomPhotos(photos)],
+    ['filter-discussed', () => discussedPhotos],
+  ]);
+  applyFilter = (filterId) => renderPhotos(photoSelectors.get(filterId)());
 
-  filters.addEventListener('click', (evt) => {
-    const button = evt.target.closest('.img-filters__button');
-    const selectPhotos = button && photoSelectors.get(button.id);
+  if (pendingRender) {
+    renderActiveFilter();
+  }
 
-    if (!selectPhotos || button === activeButton) {
-      return;
-    }
-
-    activeButton.classList.remove(ACTIVE_BUTTON_CLASS);
-    activeButton = button;
-    activeButton.classList.add(ACTIVE_BUTTON_CLASS);
-
-    window.clearTimeout(timerId);
-    timerId = window.setTimeout(() => renderPhotos(selectPhotos(photos)), RENDER_DELAY);
-  });
-
-  filters.classList.remove('img-filters--inactive');
+  filterButtonElements.forEach((buttonElement) => buttonElement.removeAttribute('tabindex'));
+  filtersElement.classList.remove('img-filters--inactive');
 };
+
+filtersElement.addEventListener('click', onFiltersClick);
 
 export { initPhotoFilters };

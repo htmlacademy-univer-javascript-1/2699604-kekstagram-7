@@ -134,6 +134,7 @@ main {
 
 .img-filters--inactive {
   opacity: 0;
+  pointer-events: none;
 }
 
 .img-filters__button {

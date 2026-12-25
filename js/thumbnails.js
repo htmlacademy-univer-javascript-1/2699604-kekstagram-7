@@ -1,29 +1,39 @@
 import { openBigPicture } from './big-picture.js';
-const picturesContainer = document.querySelector('.pictures');
-const pictureTemplate = document.querySelector('#picture')
+
+const picturesElement = document.querySelector('.pictures');
+const pictureTemplateElement = document.querySelector('#picture')
   .content.querySelector('.picture');
+const photosByThumbnail = new WeakMap();
+
+const onPicturesClick = (evt) => {
+  const pictureElement = evt.target.closest('.picture');
+  const photo = photosByThumbnail.get(pictureElement);
+
+  if (photo) {
+    evt.preventDefault();
+    openBigPicture(photo);
+  }
+};
 
 const renderThumbnails = (photos) => {
   const fragment = document.createDocumentFragment();
 
   photos.forEach((photo) => {
-    const picture = pictureTemplate.cloneNode(true);
-    const image = picture.querySelector('.picture__img');
+    const pictureElement = pictureTemplateElement.cloneNode(true);
+    const imageElement = pictureElement.querySelector('.picture__img');
 
-    image.src = photo.url;
-    image.alt = photo.description;
-
-    picture.querySelector('.picture__likes').textContent = photo.likes;
-    picture.querySelector('.picture__comments').textContent = photo.comments.length;
-    picture.addEventListener('click', (evt) => {
-      evt.preventDefault();
-      openBigPicture(photo);
-    });
-    fragment.appendChild(picture);
+    imageElement.src = photo.url;
+    imageElement.alt = photo.description;
+    pictureElement.querySelector('.picture__likes').textContent = photo.likes;
+    pictureElement.querySelector('.picture__comments').textContent = photo.comments.length;
+    photosByThumbnail.set(pictureElement, photo);
+    fragment.appendChild(pictureElement);
   });
 
-  picturesContainer.querySelectorAll('.picture').forEach((picture) => picture.remove());
-  picturesContainer.appendChild(fragment);
+  picturesElement.querySelectorAll('.picture').forEach((pictureElement) => pictureElement.remove());
+  picturesElement.appendChild(fragment);
 };
+
+picturesElement.addEventListener('click', onPicturesClick);
 
 export { renderThumbnails };

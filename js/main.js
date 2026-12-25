@@ -4,7 +4,9 @@ import { showLoadError } from './messages.js';
 import { initPhotoFilters } from './photo-filters.js';
 import { renderThumbnails } from './thumbnails.js';
 
-getPhotos().then((photos) => {
+const onPhotosLoad = (photos) => {
   renderThumbnails(photos);
   initPhotoFilters(photos, renderThumbnails);
-}).catch(showLoadError);
+};
+
+getPhotos().then(onPhotosLoad).catch(showLoadError);
