@@ -1,108 +1,128 @@
-import { resetUploadEditor } from './upload-editor.js';
 import { sendPhoto } from './api.js';
 import { showUploadMessage } from './messages.js';
+import { closeModal, openModal } from './modal.js';
+import { startUploadEditor, stopUploadEditor } from './upload-editor.js';
+import { showUploadPreview, resetUploadPreview } from './upload-preview.js';
 
 const MAX_HASHTAGS = 5;
 const MAX_COMMENT_LENGTH = 140;
+const HASHTAG_PATTERN = /^#[\p{L}\p{N}]{1,19}$/u;
+const HASHTAG_SEPARATOR = /\s+/;
 
-const form = document.querySelector('.img-upload__form');
-const fileInput = form.querySelector('.img-upload__input');
-const overlay = form.querySelector('.img-upload__overlay');
-const submitButton = form.querySelector('.img-upload__submit');
-const hashtags = form.querySelector('.text__hashtags');
-const comment = form.querySelector('.text__description');
+const formElement = document.querySelector('.img-upload__form');
+const fileInputElement = formElement.querySelector('.img-upload__input');
+const overlayElement = formElement.querySelector('.img-upload__overlay');
+const submitButtonElement = formElement.querySelector('.img-upload__submit');
+const cancelButtonElement = formElement.querySelector('.img-upload__cancel');
+const hashtagsElement = formElement.querySelector('.text__hashtags');
+const commentElement = formElement.querySelector('.text__description');
+const originalEffectElement = formElement.querySelector('#effect-none');
 
-const pristine = new window.Pristine(form, {
+const pristine = new window.Pristine(formElement, {
   classTo: 'img-upload__field-wrapper',
   errorTextParent: 'img-upload__field-wrapper',
   errorTextClass: 'img-upload__field-error',
 }, false);
 
-const hashtagPattern = /^#[\p{L}\p{N}]{1,19}$/u;
-const getHashtags = (value) => value.trim().split(/\s+/).filter(Boolean);
+const getHashtagError = (value) => {
+  const trimmedValue = value.trim();
+  if (!trimmedValue) {
+    return '';
+  }
+
+  const tags = trimmedValue.split(HASHTAG_SEPARATOR);
+  const uniqueTags = new Set();
+
+  for (const tag of tags) {
+    if (!HASHTAG_PATTERN.test(tag)) {
+      return 'Некорректный хэш-тег';
+    }
+
+    uniqueTags.add(tag.toLowerCase());
+  }
+
+  if (tags.length > MAX_HASHTAGS) {
+    return 'Можно указать не больше 5 хэш-тегов';
+  }
+
+  return uniqueTags.size === tags.length ? '' : 'Хэш-теги не должны повторяться';
+};
+
+let hashtagError = '';
+const validateHashtags = (value) => {
+  hashtagError = getHashtagError(value);
+  return !hashtagError;
+};
+const getCurrentHashtagError = () => hashtagError;
+
+pristine.addValidator(hashtagsElement, validateHashtags, getCurrentHashtagError);
 
 pristine.addValidator(
-  hashtags,
-  (value) => getHashtags(value).every((tag) => hashtagPattern.test(tag)),
-  'Некорректный хэш-тег',
-  3,
-  true
-);
-
-pristine.addValidator(
-  hashtags,
-  (value) => getHashtags(value).length <= MAX_HASHTAGS,
-  'Можно указать не больше 5 хэш-тегов',
-  2,
-  true
-);
-
-pristine.addValidator(
-  hashtags,
-  (value) => {
-    const tags = getHashtags(value).map((tag) => tag.toLowerCase());
-    return new Set(tags).size === tags.length;
-  },
-  'Хэш-теги не должны повторяться',
-  1,
-  true
-);
-
-pristine.addValidator(
-  comment,
+  commentElement,
   (value) => value.length <= MAX_COMMENT_LENGTH,
   'Комментарий не должен быть длиннее 140 символов'
 );
 
-function closeUploadForm() {
-  overlay.classList.add('hidden');
-  document.body.classList.remove('modal-open');
-  document.removeEventListener('keydown', onUploadEscKeydown);
-  form.reset();
+const closeUploadForm = () => {
+  closeModal(overlayElement, onUploadKeydown);
+  cancelButtonElement.removeEventListener('click', onUploadCancelClick);
+  formElement.removeEventListener('submit', onUploadSubmit);
+  formElement.reset();
   pristine.reset();
-  resetUploadEditor();
-}
+  stopUploadEditor();
+  resetUploadPreview();
+};
 
-function onUploadEscKeydown(evt) {
-  if (evt.key === 'Escape' && !submitButton.disabled && evt.target !== hashtags && evt.target !== comment) {
+function onUploadKeydown(evt) {
+  if (evt.key === 'Escape' && !submitButtonElement.disabled && evt.target !== hashtagsElement && evt.target !== commentElement) {
     evt.preventDefault();
     closeUploadForm();
   }
 }
 
-fileInput.addEventListener('change', () => {
-  if (fileInput.files.length > 0) {
-    overlay.classList.remove('hidden');
-    document.body.classList.add('modal-open');
-    document.addEventListener('keydown', onUploadEscKeydown);
-  }
-});
-
-form.addEventListener('click', (evt) => {
-  if (evt.target.closest('button[type="reset"]')) {
-    evt.preventDefault();
-    if (!submitButton.disabled) {
-      closeUploadForm();
-    }
-  }
-});
-
-form.addEventListener('submit', (evt) => {
+function onUploadCancelClick(evt) {
   evt.preventDefault();
-  if (submitButton.disabled || !pristine.validate()) {
+  if (!submitButtonElement.disabled) {
+    closeUploadForm();
+  }
+}
+
+async function onUploadSubmit(evt) {
+  evt.preventDefault();
+  if (submitButtonElement.disabled || !pristine.validate()) {
     return;
   }
 
-  submitButton.disabled = true;
-  sendPhoto(new FormData(form)).then(
-    () => {
-      submitButton.disabled = false;
-      closeUploadForm();
-      showUploadMessage('success');
-    },
-    () => {
-      submitButton.disabled = false;
-      showUploadMessage('error');
-    }
-  );
-});
+  let messageType = 'success';
+  submitButtonElement.disabled = true;
+
+  try {
+    await sendPhoto(new FormData(formElement));
+  } catch (err) {
+    messageType = 'error';
+  } finally {
+    submitButtonElement.disabled = false;
+  }
+
+  if (messageType === 'success') {
+    closeUploadForm();
+  }
+
+  showUploadMessage(messageType);
+}
+
+const onUploadFileChange = () => {
+  const [photo] = fileInputElement.files;
+  if (!photo) {
+    return;
+  }
+
+  originalEffectElement.checked = true;
+  startUploadEditor();
+  showUploadPreview(photo);
+  cancelButtonElement.addEventListener('click', onUploadCancelClick);
+  formElement.addEventListener('submit', onUploadSubmit);
+  openModal(overlayElement, onUploadKeydown);
+};
+
+fileInputElement.addEventListener('change', onUploadFileChange);

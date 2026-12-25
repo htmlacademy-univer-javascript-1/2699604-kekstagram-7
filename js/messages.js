@@ -1,24 +1,29 @@
 const LOAD_ERROR_DURATION = 5000;
 
+const messageTemplates = {
+  error: document.querySelector('#error').content.firstElementChild,
+  success: document.querySelector('#success').content.firstElementChild,
+};
+
 const showLoadError = () => {
-  const message = document.createElement('p');
-  message.classList.add('photos-load-error');
-  message.setAttribute('role', 'alert');
-  message.textContent = 'Не удалось загрузить фотографии. Обновите страницу, чтобы повторить попытку.';
-  document.body.appendChild(message);
-  window.setTimeout(() => message.remove(), LOAD_ERROR_DURATION);
+  const messageElement = document.createElement('p');
+  messageElement.classList.add('photos-load-error', 'data-error');
+  messageElement.setAttribute('role', 'alert');
+  messageElement.textContent = 'Не удалось загрузить фотографии. Обновите страницу, чтобы повторить попытку.';
+  document.body.appendChild(messageElement);
+  window.setTimeout(() => messageElement.remove(), LOAD_ERROR_DURATION);
 };
 
 const showUploadMessage = (type) => {
-  const template = document.getElementById(type);
-  const message = template.content.firstElementChild.cloneNode(true);
-  const button = message.querySelector('button');
-  const previousFocus = document.activeElement;
+  const messageElement = messageTemplates[type].cloneNode(true);
+  const buttonElement = messageElement.querySelector('button');
+  const previousFocusElement = document.activeElement;
 
   const closeMessage = () => {
     document.removeEventListener('keydown', onMessageKeydown, true);
-    message.remove();
-    previousFocus.focus();
+    messageElement.removeEventListener('click', onMessageClick);
+    messageElement.remove();
+    previousFocusElement.focus();
   };
 
   function onMessageKeydown(evt) {
@@ -28,21 +33,23 @@ const showUploadMessage = (type) => {
       closeMessage();
     } else if (evt.key === 'Tab') {
       evt.preventDefault();
-      button.focus();
+      buttonElement.focus();
     }
   }
 
-  message.setAttribute('role', 'alertdialog');
-  message.setAttribute('aria-modal', 'true');
-  message.setAttribute('aria-label', message.querySelector('h2').textContent);
-  message.addEventListener('click', (evt) => {
-    if (evt.target === message || evt.target === button) {
+  function onMessageClick(evt) {
+    if (evt.target === messageElement || buttonElement.contains(evt.target)) {
       closeMessage();
     }
-  });
-  document.body.appendChild(message);
+  }
+
+  messageElement.setAttribute('role', 'alertdialog');
+  messageElement.setAttribute('aria-modal', 'true');
+  messageElement.setAttribute('aria-label', messageElement.querySelector('h2').textContent);
+  messageElement.addEventListener('click', onMessageClick);
+  document.body.appendChild(messageElement);
   document.addEventListener('keydown', onMessageKeydown, true);
-  button.focus();
+  buttonElement.focus();
 };
 
 export { showLoadError, showUploadMessage };
